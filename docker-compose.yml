@@ -1,5 +1,7 @@
-# Local stack: the identity API plus PostgreSQL 16 with pgvector.
-# Run: docker compose up --build   then open http://localhost:19032/docs
+# Local stack: the identity API, PostgreSQL 16 with pgvector, and the React UI.
+# Run: docker compose up --build
+#   UI:      http://localhost:18032   (sign-in, token inspector, knowledge pages, quiz)
+#   Swagger: http://localhost:19032/docs
 # The passwords below are local-only demo values. Do not reuse them anywhere else.
 services:
   postgres:
@@ -25,3 +27,19 @@ services:
       postgres:
         condition: service_healthy
     ports: ["19032:8000"]
+
+  ui:
+    build: ./ui
+    image: ch32-identity-ui:local
+    environment:
+      API_PROXY_TARGET: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    ports: ["18032:18032"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:18032/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5

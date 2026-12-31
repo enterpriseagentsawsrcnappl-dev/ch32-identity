@@ -20,6 +20,8 @@ pytest -q tests/unit --cov=app --cov-report=term
 ```
 
 Measured in this repository: **77 tests, all passing, 94% line coverage of `app/`**.
+
+The UI has its own test suite (`ui/`, see the UI section below).
 The uncovered lines are mostly the PostgresStore and the DynamoDB counter, which the compose
 stack and AWS checks exercise.
 
@@ -40,6 +42,50 @@ Without that variable, each demo user gets a random password that nobody can rea
 
 The compose check in this repository validated the file with `docker compose config`. The stack
 itself was not started (see "Not exercised").
+
+### UI (React, port 18032)
+
+The UI is a sign-in and token inspector with a Knowledge Base for this project. It is built with
+Vite, React 18 and TypeScript, and it lives in `ui/`.
+
+```bash
+docker compose up --build        # API on 19032, UI on 18032, PostgreSQL on 25032
+open http://localhost:18032
+```
+
+Without Docker, start the API on port 19032 and then run the UI dev server:
+
+```bash
+cd ui && npm ci && npm run dev   # http://localhost:18032
+```
+
+The UI proxies `/v1`, `/health`, `/openapi.json` and `/docs` to the API. The target is
+`API_PROXY_TARGET`, which defaults to `http://localhost:19032`, and is `http://api:8000` in compose.
+
+Left menu, in this order:
+
+- **Overview**: sign in as a demo user, inspect the signed token (header, claims, lifetime), ask the
+  server whether it accepts the token, try a forged copy, and watch the animated login and check flow.
+- **API reference**: every operation from `/openapi.json` with method, path, summary, tags and request
+  and response models. The page links to Swagger UI at `/docs`.
+- **Knowledge Base**: Term glossary (16 terms with their code locations), About this Project (purpose,
+  PRD acceptance status, and the README's "Not exercised" list), Tools & Frameworks (versions from
+  `pyproject.toml` and `ui/package.json`), and Code explainer (layout, request flow and code excerpts).
+- **Check My Understanding** (bottom of the menu): 8 multiple-choice questions with explanations.
+
+Demo sign-in uses the synthetic users `demo-admin`, `demo-reviewer`, `demo-operator`, `demo-agent` and
+`demo-user`. The local demo password is `local-demo-password-only` (`IDENTITY_DEMO_PASSWORD` in
+`docker-compose.yml`). The UI never stores it: type it into the sign-in form. The token is kept in
+`sessionStorage` for the current browser tab only.
+
+The UI tests run offline with `fetch` stubbed, and they check the content against the project files
+(glossary locations, excerpts, README quotes, pinned versions, and that the API reference lists every
+route declared in `app/main.py`):
+
+```bash
+cd ui && npm ci && npm test      # Vitest: 68 tests, all passing, 99.8% line coverage
+npm run build                    # typecheck, then the production bundle
+```
 
 ### Configuration (environment variables, prefix `IDENTITY_`)
 
@@ -184,3 +230,21 @@ An unknown role grants no permissions and public clearance only.
    `POST /v1/keys/rotate` adds a new key and makes it current. Tokens signed with the previous
    key still verify because the key ring keeps old keys by key id until their tokens expire.
    Retiring a key is a separate step not included in this project.
+
+## Screenshots
+
+Captured from the running compose stack (headless Chrome, 1400 by 1000 pixels):
+
+| Page | Screenshot |
+|---|---|
+| Overview: sign-in, status cards, animated flow | ![Overview](docs/screenshots/ui-overview.png) |
+| API reference: every operation from `/openapi.json` | ![API reference](docs/screenshots/ui-api-reference.png) |
+| Knowledge Base: About this Project | ![About this Project](docs/screenshots/ui-knowledge-about.png) |
+| Check My Understanding | ![Check My Understanding](docs/screenshots/ui-check-my-understanding.png) |
+
+
+**Compose verification (31 Dec 2026):** `docker compose up --build` started the API and PostgreSQL containers, and `GET http://localhost:19032/health/live` returned HTTP 200. Statements elsewhere in this README that say the stack was not run describe the original build pass; this check ran afterwards.
+
+![Swagger UI](docs/screenshots/swagger.png)
+
+Swagger UI (`/docs`), captured from the running docker compose stack.
